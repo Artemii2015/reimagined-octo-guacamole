@@ -1,0 +1,59 @@
+name: Build Nexus AI IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Tool versions
+        run: |
+          node --version
+          npm --version
+          xcodebuild -version
+          pod --version
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Generate iOS project
+        run: npx --no-install expo prebuild --platform ios --clean --no-install
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+      - name: Compile standalone release app
+        shell: bash
+        run: |
+          set -euo pipefail
+          workspace="$(find ios -maxdepth 1 -type d -name '*.xcworkspace' -print -quit)"
+          test -n "$workspace"
+          scheme="$(basename "$workspace" .xcworkspace)"
+          echo "Workspace: $workspace / scheme: $scheme"
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/nexus-ios" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' build
+      - name: Package unsigned IPA for personal signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$(find "$RUNNER_TEMP/nexus-ios/Build/Products/Release-iphoneos" -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$app"
+          test -s "$app/main.jsbundle"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist"
+          mkdir -p "$RUNNER_TEMP/nexus-package/Payload"
+          ditto "$app" "$RUNNER_TEMP/nexus-package/Payload/$(basename "$app")"
+          mkdir -p "$GITHUB_WORKSPACE/ipa-output"
+          ditto -c -k --keepParent "$RUNNER_TEMP/nexus-package/Payload" "$GITHUB_WORKSPACE/ipa-output/NexusAI-3.0.ipa"
+          unzip -t "$GITHUB_WORKSPACE/ipa-output/NexusAI-3.0.ipa"
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexusAI-3.0-IPA
+          path: ipa-output/NexusAI-3.0.ipa
+          if-no-files-found: error
+          retention-days: 3

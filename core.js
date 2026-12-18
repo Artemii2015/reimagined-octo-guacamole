@@ -1,0 +1,10 @@
+export const MAX_FILE=16000, MAX_CONTEXT=48000;
+export const safePath=p=>typeof p==='string'&&p.length<=120&&/^[\w@. -]+(?:\/[\w@. -]+)*$/.test(p)&&p.split('/').every(x=>x.trim()&&x!=='.'&&x!=='..'&&!/^\.env(?:\.|$)|^\.git$|^id_(rsa|ed25519)$|\.(pem|key|p12|pfx)$/i.test(x));
+export function parsePatch(text){
+ const m=text.match(/```nexus-patch\s*\n([\s\S]*?)\n```/i);if(!m)return null;
+ try{const a=JSON.parse(m[1]);if(!Array.isArray(a)||!a.length||a.length>12)return null;const seen=new Set();for(const f of a){if(!safePath(f.path)||typeof f.content!=='string'||f.content.length>MAX_FILE||seen.has(f.path))return null;seen.add(f.path);}return a.map(({path,content})=>({path,content}));}catch{return null;}
+}
+export function applyPatch(files,patch){const map=new Map(files.map(f=>[f.path,f]));for(const f of patch)map.set(f.path,{...f,include:map.get(f.path)?.include??false});if(map.size>60)throw Error('Максимум 60 файлов в проекте.');return [...map.values()];}
+export function contextFiles(files){let sum=0;const out=[];for(const f of files){if(!f.include||!safePath(f.path)||typeof f.content!=='string')continue;sum+=f.path.length+f.content.length;if(sum>MAX_CONTEXT)throw Error('Контекст файлов превышает 48 000 символов. Сними отметки с ненужных файлов.');out.push({path:f.path,content:f.content});}return out;}
+export function historyFor(messages,text){const ok=messages.filter(m=>m.status==='ok'),pairs=[];for(let i=0;i<ok.length-1;i++){if(ok[i].role==='user'&&ok[i+1].role==='assistant'){pairs.push([ok[i],ok[i+1]]);i++;}}let h=pairs.slice(-20).flat();while(h.length&&h.reduce((n,m)=>n+m.content.length,0)+text.length>64000)h=h.slice(2);return [...h,{role:'user',content:text}].map(({role,content})=>({role,content}));}
+export function parseIssue(text){const m=text.match(/```nexus-issue\s*\n([\s\S]*?)\n```/i);if(!m)return null;try{const x=JSON.parse(m[1]);if(typeof x.title!=='string'||!x.title.trim()||x.title.length>200||typeof x.body!=='string'||x.body.length>10000)return null;return {title:x.title,body:x.body};}catch{return null;}}

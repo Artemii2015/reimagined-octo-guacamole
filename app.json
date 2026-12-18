@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Nexus AI",
+    "slug": "nexus-ai",
+    "version": "3.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.nexusai.personal",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.nexusai.personal"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

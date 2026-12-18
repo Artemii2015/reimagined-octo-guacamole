@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+ios/
+android/
+dist/
+ipa-output/
+.env
+.env.*
+*.ipa
+*.p12
+*.pem
+*.key
+*.mobileprovision
+private-deploy/
+NEXUS-ACCESS.txt
